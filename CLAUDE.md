@@ -56,6 +56,10 @@ The brief is in `private/BRIEF.md`. `private/` is never committed.
 - Only the assigned officer can act on a claim after pick-up. Other officers get 403.
 - A claimant who opens another person's claim gets 404, not 403.
   Why: 403 tells an attacker that the claim exists (OWASP A01).
+- Officers can view any claim. Why: they read queued claims before pick-up.
+- Every endpoint needs a known user (fallback policy: deny by default).
+- Officer endpoints check the role before they load the claim,
+  so a claimant cannot learn which claim IDs exist.
 - Only officers can see the reports.
 
 ## HTTP status codes
@@ -92,7 +96,7 @@ InformationRequest, Notification.
 - Market, Type (Motor | Property), Currency and CoverageLimit live on Policy only.
   A Claim reads them through its Policy.
 - All money fields use `decimal`, never `double`. Columns are `numeric(18,2)`.
-  In step 4, money input with more than 2 decimal places returns 400,
+  In step 5, money input with more than 2 decimal places returns 400,
   so Postgres never rounds silently.
 - IncidentDate is a `DateOnly`. It may be at most UTC today + 1 day,
   so users ahead of UTC (Malaysia is UTC+8) can enter their today. Test it in step 3.
