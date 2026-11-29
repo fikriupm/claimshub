@@ -124,9 +124,10 @@ request (an HTTP interceptor).
 |---|---|
 | My claims, Submit a claim (choose a policy) | Queue (unassigned, oldest first), My claims (open, oldest first) |
 | Claim page: status, next step, timeline, answer the open question | Claim page: pick up, reserve, ask a question, settle or reject (with a confirm step) |
-| Notifications | Reports: workload and exposure |
+| Notifications | Reports: workload (with a bar for open claims, one scale for all officers) and exposure |
 
 - Plain CSS with theme tokens in `web/src/styles.css`. No UI library.
+- On desktop (1024 px and wider) the officer's actions sit beside the claim details.
 - Every screen that loads data has a loading and an error state. The claim, notification and
   exposure lists also have an empty state.
 - Errors show the server's ProblemDetails message, with field errors under the matching field.

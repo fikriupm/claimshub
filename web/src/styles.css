@@ -101,7 +101,7 @@ select:disabled {
 }
 
 .topbar-inner {
-  max-width: 760px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: var(--space-3) var(--space-4);
   display: flex;
@@ -169,9 +169,48 @@ select:disabled {
 }
 
 .page {
-  max-width: 760px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: var(--space-6) var(--space-4) var(--space-12);
+}
+
+/* One frame and one left edge for the header and every screen. Single-column screens keep a
+   readable width; the officer claim page uses the full width for its two columns. */
+.page > :not(router-outlet) {
+  display: block;
+  max-width: 760px;
+}
+
+.page > :has(.claim-body--split) {
+  max-width: none;
+}
+
+@media (min-width: 1024px) {
+  .claim-body--split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: var(--space-8);
+    align-items: start;
+  }
+
+  .claim-body--split .claim-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .claim-body--split .claim-info {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .claim-body--split .claim-info > .section:first-child {
+    margin-top: var(--space-4);
+  }
+
+  /* The side column is narrow, so settle and reject stack. */
+  .claim-body--split .decision-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .page-head {
@@ -270,6 +309,7 @@ a.row:active {
 }
 
 .row-main {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -294,6 +334,25 @@ a.row:active {
   gap: var(--space-4);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Workload bar: open claims on one scale. The count is also shown as text. */
+.bar-track {
+  display: block;
+  height: 8px;
+  margin-top: var(--space-2);
+  /* Fixed width, so every officer's bar uses the same scale. */
+  width: 120px;
+  background: var(--color-status-neutral);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: 0 4px 4px 0;
 }
 
 .row-amount {

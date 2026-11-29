@@ -1,10 +1,13 @@
 import { Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ClaimListKind, ClaimsApi } from '../api/claims-api';
-import { ClaimSummary } from '../api/models';
+import { ClaimSummary, UserRole } from '../api/models';
 import { ClaimList } from '../shared/claim-list';
 import { ProblemAlert } from '../shared/problem-alert';
+import { Session } from '../session/session';
 import { Remote } from '../shared/remote';
+
+const LIST_ROLE: Record<ClaimListKind, UserRole> = { mine: 'Claimant', queue: 'Officer', assigned: 'Officer' };
 
 const PAGES: Record<ClaimListKind, { title: string; hint: string; empty: string }> = {
   mine: {
@@ -52,10 +55,16 @@ export class ClaimsPage {
   protected readonly page = computed(() => PAGES[this.list()]);
   protected readonly claims = new Remote<ClaimSummary[]>();
   private readonly api = inject(ClaimsApi);
+  private readonly session = inject(Session);
 
   constructor() {
+    // Reload when the list or the acting user changes. A switch from Claimant 1 to Claimant 2
+    // keeps the same URL (/claims), so Angular keeps this page and only this effect reloads it.
     effect(() => {
       const kind = this.list();
+      const user = this.session.user();
+      // The new user's role cannot see this list: the app is about to leave the page.
+      if (LIST_ROLE[kind] !== user.role) return;
       untracked(() => this.claims.load(this.api.listClaims(kind)));
     });
   }

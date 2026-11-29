@@ -40,6 +40,9 @@
     </section>
   }
 
+  <!-- Desktop: the officer's actions sit beside the details, so both are in view. -->
+  <div class="claim-body" [class.claim-body--split]="hasOfficerActions()">
+  <div class="claim-actions">
   <!-- Officer: only the actions the current status allows. -->
   @if (canPickUp()) {
     <section class="panel" aria-labelledby="pickup-title">
@@ -138,6 +141,9 @@
     </section>
   }
 
+  </div>
+
+  <div class="claim-info">
   <section class="section" aria-labelledby="details-title">
     <h2 id="details-title">Details</h2>
     <dl class="facts">
@@ -188,6 +194,9 @@
       }
     </ol>
   </section>
+
+  </div>
+  </div>
 
   <dialog #confirmDialog class="dialog" aria-labelledby="confirm-title" (close)="confirming.set(null)">
     @if (confirming() === 'settle') {

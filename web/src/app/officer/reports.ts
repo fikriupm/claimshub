@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { ClaimsApi } from '../api/claims-api';
 import { Exposure, OfficerWorkload } from '../api/models';
 import { MoneyPipe } from '../shared/format';
@@ -13,7 +13,7 @@ import { Remote } from '../shared/remote';
 
     <section class="section" aria-labelledby="workload-title">
       <h2 id="workload-title">Workload</h2>
-      <p class="muted">Claims per officer. Closed = settled and rejected.</p>
+      <p class="muted">Claims per officer. Closed = settled and rejected. The bar shows open claims, on one scale for all officers.</p>
       <app-problem-alert [problem]="workload.problem()" />
       @if (workload.loading()) {
         <p class="muted" aria-live="polite">Loading workload…</p>
@@ -31,6 +31,11 @@ import { Remote } from '../shared/remote';
                     {{ row.oldestOpenClaimAgeDays === 1 ? 'day' : 'days' }}
                   }
                 </span>
+                @if (maxOpen() > 0) {
+                  <span class="bar-track" aria-hidden="true">
+                    <span class="bar-fill" [style.width.%]="(row.openClaims / maxOpen()) * 100"></span>
+                  </span>
+                }
               </span>
               <span class="row-figures">
                 <span><strong>{{ row.openClaims }}</strong> open</span>
@@ -73,6 +78,10 @@ import { Remote } from '../shared/remote';
 export class Reports {
   protected readonly workload = new Remote<OfficerWorkload[]>();
   protected readonly exposure = new Remote<Exposure[]>();
+  /** The longest bar is the officer with the most open claims. */
+  protected readonly maxOpen = computed(() =>
+    Math.max(0, ...(this.workload.value() ?? []).map((row) => row.openClaims)),
+  );
 
   constructor() {
     const api = inject(ClaimsApi);

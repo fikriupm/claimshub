@@ -75,6 +75,7 @@ export class ClaimDetail {
     () => this.isOfficer() && this.claim.value()?.status === 'Submitted' && this.claim.value()?.assignedOfficerId === null,
   );
   protected readonly canWork = computed(() => this.isOfficer() && this.isAssignedToMe() && this.isOpen());
+  protected readonly hasOfficerActions = computed(() => this.canPickUp() || this.canWork());
   protected readonly canDecide = computed(() => this.canWork() && this.claim.value()?.status === 'UnderReview');
   protected readonly openQuestion = computed(
     () => this.claim.value()?.informationRequests.find((r) => r.answer === null) ?? null,
