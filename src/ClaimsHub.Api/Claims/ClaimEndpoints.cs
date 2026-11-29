@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using ClaimsHub.Api.Data;
 using ClaimsHub.Api.Users;
@@ -12,16 +13,23 @@ public static class ClaimEndpoints
     {
         var claims = app.MapGroup("/api/claims").WithTags("Claims");
 
+        // The role check runs before the endpoint code, so a wrong role never reaches the database.
         claims.MapPost("/", SubmitClaim).RequireAuthorization(p => p.RequireRole(nameof(UserRole.Claimant)));
         claims.MapGet("/mine", ListMyClaims).RequireAuthorization(p => p.RequireRole(nameof(UserRole.Claimant)));
         claims.MapGet("/{id:int}", GetClaim);
+
+        var officer = claims.MapGroup("").RequireAuthorization(p => p.RequireRole(nameof(UserRole.Officer)));
+        officer.MapGet("/queue", ListQueue);
+        officer.MapPost("/{id:int}/pickup", PickUpClaim);
+        officer.MapPut("/{id:int}/reserve", SetReserve);
+        officer.MapPost("/{id:int}/settle", SettleClaim);
+        officer.MapPost("/{id:int}/reject", RejectClaim);
     }
 
     private static async Task<Created<ClaimDetailResponse>> SubmitClaim(
         SubmitClaimRequest request, ClaimsPrincipal principal, ClaimsDbContext db)
     {
-        // The login handler loaded this user into the same DbContext, so FindAsync makes no second query.
-        var claimant = (await db.Users.FindAsync(principal.GetUserId()))!;
+        var claimant = await LoadCurrentUserAsync(principal, db);
         // Same error as "not your policy" in Claim.Submit, so policy IDs cannot be probed.
         var policy = await db.Policies.FindAsync(request.PolicyId)
             ?? throw new ClaimRuleException(RuleError.NotFound, "Policy not found.");
@@ -39,9 +47,7 @@ public static class ClaimEndpoints
         var myClaims = await db.Claims
             .Where(c => c.Policy.ClaimantId == userId)
             .OrderByDescending(c => c.SubmittedAt)
-            .Select(c => new ClaimSummaryResponse(
-                c.Id, c.Policy.PolicyNumber, c.Policy.Market, c.Policy.Type, c.Policy.Currency,
-                c.Status, c.IncidentDate, c.SubmittedAt))
+            .Select(ToSummary)
             .ToListAsync();
 
         return TypedResults.Ok(myClaims);
@@ -49,19 +55,67 @@ public static class ClaimEndpoints
 
     private static async Task<Ok<ClaimDetailResponse>> GetClaim(int id, ClaimsPrincipal principal, ClaimsDbContext db)
     {
-        var claim = await db.Claims
-            .AsNoTracking()
-            .Include(c => c.Policy)
-            .Include(c => c.StatusHistory)
-            .Include(c => c.InformationRequests)
-            .AsSplitQuery()
-            .SingleOrDefaultAsync(c => c.Id == id);
+        var claim = await FindClaimWithDetailsAsync(id, db);
 
         var isOfficer = principal.IsOfficer();
         // A claimant gets the same 404 for a missing claim and for another person's claim.
-        if (claim is null || (!isOfficer && claim.Policy.ClaimantId != principal.GetUserId()))
+        if (!isOfficer && claim.Policy.ClaimantId != principal.GetUserId())
             throw new ClaimRuleException(RuleError.NotFound, "Claim not found.");
 
         return TypedResults.Ok(ClaimDetailResponse.From(claim, showReserve: isOfficer));
     }
+
+    // Oldest first, so no claim waits forever.
+    private static async Task<Ok<List<ClaimSummaryResponse>>> ListQueue(ClaimsDbContext db)
+    {
+        var queue = await db.Claims
+            .Where(c => c.AssignedOfficerId == null && c.Status == ClaimStatus.Submitted)
+            .OrderBy(c => c.SubmittedAt)
+            .Select(ToSummary)
+            .ToListAsync();
+
+        return TypedResults.Ok(queue);
+    }
+
+    private static Task<Ok<ClaimDetailResponse>> PickUpClaim(int id, ClaimsPrincipal principal, ClaimsDbContext db) =>
+        ApplyOfficerActionAsync(id, principal, db, (claim, officer) => claim.PickUp(officer, DateTime.UtcNow));
+
+    private static Task<Ok<ClaimDetailResponse>> SetReserve(int id, AmountRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
+        ApplyOfficerActionAsync(id, principal, db, (claim, officer) => claim.SetReserve(officer, request.Amount!.Value));
+
+    private static Task<Ok<ClaimDetailResponse>> SettleClaim(int id, AmountRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
+        ApplyOfficerActionAsync(id, principal, db, (claim, officer) => claim.Settle(officer, request.Amount!.Value, DateTime.UtcNow));
+
+    private static Task<Ok<ClaimDetailResponse>> RejectClaim(int id, RejectClaimRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
+        ApplyOfficerActionAsync(id, principal, db, (claim, officer) => claim.Reject(officer, request.Reason!, DateTime.UtcNow));
+
+    // Load, run one Claim method, save. The xmin token makes the save fail if someone else saved first.
+    private static async Task<Ok<ClaimDetailResponse>> ApplyOfficerActionAsync(
+        int id, ClaimsPrincipal principal, ClaimsDbContext db, Action<Claim, User> action)
+    {
+        var officer = await LoadCurrentUserAsync(principal, db);
+        var claim = await FindClaimWithDetailsAsync(id, db);
+
+        action(claim, officer);
+        await db.SaveChangesAsync();
+
+        return TypedResults.Ok(ClaimDetailResponse.From(claim, showReserve: true));
+    }
+
+    // The login handler loaded this user into the same DbContext, so FindAsync makes no second query.
+    private static async Task<User> LoadCurrentUserAsync(ClaimsPrincipal principal, ClaimsDbContext db) =>
+        (await db.Users.FindAsync(principal.GetUserId()))!;
+
+    private static async Task<Claim> FindClaimWithDetailsAsync(int id, ClaimsDbContext db) =>
+        await db.Claims
+            .Include(c => c.Policy)
+            .Include(c => c.StatusHistory)
+            .Include(c => c.InformationRequests)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(c => c.Id == id)
+        ?? throw new ClaimRuleException(RuleError.NotFound, "Claim not found.");
+
+    private static readonly Expression<Func<Claim, ClaimSummaryResponse>> ToSummary = c => new ClaimSummaryResponse(
+        c.Id, c.Policy.PolicyNumber, c.Policy.Market, c.Policy.Type, c.Policy.Currency,
+        c.Status, c.IncidentDate, c.SubmittedAt);
 }

@@ -16,6 +16,18 @@ public record SubmitClaimRequest
     public DateOnly? IncidentDate { get; init; }
 }
 
+public record AmountRequest
+{
+    [Required, Money]
+    public decimal? Amount { get; init; }
+}
+
+public record RejectClaimRequest
+{
+    [Required, MaxLength(2000)]
+    public string? Reason { get; init; }
+}
+
 public record ClaimSummaryResponse(
     int Id,
     string PolicyNumber,

@@ -14,6 +14,7 @@ builder.Services.AddDbContext<ClaimsDbContext>(options =>
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ClaimRuleExceptionHandler>();
+builder.Services.AddExceptionHandler<ConcurrencyExceptionHandler>();
 builder.Services.AddValidation();
 // Bad JSON returns 400 in every environment. Development default is to throw, which would give 500.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
