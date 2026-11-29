@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: claims
+      POSTGRES_PASSWORD: claims
+      POSTGRES_DB: claims
+    ports:
+      - "5432:5432"
+
+  kafka:
+    image: apache/kafka:4.4.0
+    ports:
+      - "9092:9092"
