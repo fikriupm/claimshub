@@ -21,7 +21,7 @@ The brief is in `private/BRIEF.md`. `private/` is never committed.
   domain (insurance claims, money, legal decisions). "Less code" is only a tie-breaker,
   never the main reason. Explain the correctness reason first.
 - Do not commit. At the end of each step:
-  - Give me one git command. Use a single `-m` message only. Add no Co-Authored-By trailer.
+  - Give me one git command. Use a single `-m` message only.
   - Add your suggested row to `AI_JOURNAL.md` yourself. Show it to me and include it
     in the commit command. I tell you if I want a change.
   - Give "What this does" (max 5 plain bullets) and 1–2 "Questions the panel might ask"

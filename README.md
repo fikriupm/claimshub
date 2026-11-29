@@ -13,8 +13,8 @@ You need the .NET 10 SDK, Docker, and Node 22.22+, 24.15+ or 26+ for the fronten
 
 ```bash
 docker compose up -d                                         # PostgreSQL and Kafka
-dotnet run --project src/ClaimsHub.Api --launch-profile http # API on http://localhost:5150
 dotnet test                                                  # unit tests
+dotnet run --project src/ClaimsHub.Api --launch-profile http # API on http://localhost:5150 (keeps running)
 ```
 
 - Swagger UI: http://localhost:5150/swagger. Click **Authorize** and enter a user ID (see below).
@@ -27,6 +27,9 @@ cd web
 npm install
 npm start          # http://localhost:4200
 ```
+
+`npm install` may warn that it skipped the install script of `msgpackr-extract`. It is an
+optional native speed-up used by the build tools; the app builds and runs without it.
 
 The dev server sends `/api` to the API through a proxy, so the API does not need CORS.
 
