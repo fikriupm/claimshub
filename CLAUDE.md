@@ -12,9 +12,13 @@ The brief is in `private/BRIEF.md`. `private/` is never committed.
 - After you write code, run `dotnet build` and `dotnet test`. Show the real output.
   Never say "this should work" without running it.
 - If you do not know, say "I'm not sure" and tell me how we can check.
+- When you give me options, recommend the one that is correct and best practice for this
+  domain (insurance claims, money, legal decisions). "Less code" is only a tie-breaker,
+  never the main reason. Explain the correctness reason first.
 - Do not commit. At the end of each step, give me one git command.
   Use a single `-m` message only. Add no Co-Authored-By trailer.
-- At the end of each step, remind me to add an entry to the AI journal.
+- At the end of each step, add your suggested row to `AI_JOURNAL.md` yourself.
+  Show it to me and include it in the commit command. I tell you if I want a change.
 - Never use the hiring company's name or branding in code, data, docs or commits.
 - Time: target 2–3 hours. Hard cap: 5 hours.
 
@@ -52,6 +56,18 @@ The brief is in `private/BRIEF.md`. `private/` is never committed.
 | 403  | Wrong role, or not the assigned officer                     |
 | 404  | Not found, or a claimant opens another person's claim      |
 | 409  | Illegal status change, double pick-up, or closed claim     |
+| 500  | Any unexpected error, with a generic message                |
+
+## Errors
+- Input shape checks (required fields, ranges, decimal places) use `AddValidation()`.
+  They return 400 with all field errors.
+- Business rules live in the Claim entity. A broken rule throws
+  `ClaimRuleException(kind, message)`. It is only for business rules.
+- Each Claim method checks ALL rules before it changes anything.
+  A failed call leaves the claim unchanged.
+- One global handler maps `ClaimRuleException` to 400/403/404/409.
+  Any other exception returns 500 with a generic message.
+- Never show stack traces or internal details to the client. Log them on the server.
 
 ## Domain model
 Entities: User (Claimant | Officer), Policy, Claim, ClaimStatusHistory,
@@ -121,6 +137,9 @@ Reports (officers only):
   bad input, wrong role, illegal status change, double pick-up, closed claim.
 - Double pick-up: unit-test "assign when already assigned -> conflict".
 - Coverage limit: test settle at the limit (pass) and above the limit (fail).
+- Incident date: UTC today + 1 passes, UTC today + 2 fails.
+- Each failure test also proves the claim is unchanged:
+  same status, same amounts, no new history row.
 - The real race (two officers at the same time) is covered by an EF Core concurrency token.
   Explain it in the README. Check it by hand in Swagger.
 
