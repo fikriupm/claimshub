@@ -18,7 +18,9 @@ const DESCRIPTION_MAX_LENGTH = 2000;
     <p class="muted">Tell us what happened. An officer will review your claim.</p>
 
     <app-problem-alert [problem]="policies.problem()" />
-    @if (policies.value(); as list) {
+    @if (policies.value()?.length === 0) {
+      <p class="empty">You have no policies, so you cannot submit a claim.</p>
+    } @else if (policies.value(); as list) {
       <form class="panel form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <app-problem-alert [problem]="problem()" />
 

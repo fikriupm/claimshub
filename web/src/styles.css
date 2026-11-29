@@ -80,6 +80,19 @@ a {
   outline-offset: 2px;
 }
 
+/* Every enabled control shows it can be used; disabled ones show they cannot. */
+a[href],
+button:not(:disabled),
+select:not(:disabled),
+label[for] {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled {
+  cursor: not-allowed;
+}
+
 /* ---------- Layout ---------- */
 
 .topbar {
@@ -123,6 +136,10 @@ a {
 .nav a:hover {
   color: var(--color-text);
   background: var(--color-paper);
+}
+
+.nav a:active {
+  background: var(--color-status-neutral);
 }
 
 .nav a.active {
@@ -246,6 +263,10 @@ a {
 
 a.row:hover {
   background: var(--color-paper);
+}
+
+a.row:active {
+  background: var(--color-status-neutral);
 }
 
 .row-main {
@@ -432,6 +453,12 @@ textarea {
   width: 100%;
 }
 
+/* Set here, not left to the browser default, so its contrast is known (7.56:1 on white). */
+::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
 .acting-as select {
   width: auto;
   font-size: var(--font-small);
@@ -470,12 +497,10 @@ textarea {
   font: inherit;
   font-weight: 600;
   text-decoration: none;
-  cursor: pointer;
 }
 
 .btn:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .btn-primary {
@@ -485,6 +510,10 @@ textarea {
 
 .btn-primary:hover:not(:disabled) {
   background: var(--color-primary-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  background: var(--color-on-primary-container);
 }
 
 .btn-secondary {
@@ -497,13 +526,19 @@ textarea {
   background: var(--color-primary-container);
 }
 
+.btn-secondary:active:not(:disabled) {
+  background: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+  border-color: var(--color-on-primary-container);
+}
+
 /* ---------- Alert and dialog ---------- */
 
 .alert {
   padding: var(--space-3) var(--space-4);
   margin-bottom: var(--space-4);
   background: var(--color-danger-container);
-  border-left: 4px solid var(--color-danger);
+  border: 1px solid var(--color-danger);
   border-radius: var(--radius-control);
 }
 

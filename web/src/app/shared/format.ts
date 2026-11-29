@@ -13,6 +13,8 @@ const timestampFormat = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
 });
 
+const NOT_SET = 'Not set';
+
 export const STATUS_LABELS: Record<ClaimStatus, string> = {
   Submitted: 'Submitted',
   UnderReview: 'Under review',
@@ -24,7 +26,7 @@ export const STATUS_LABELS: Record<ClaimStatus, string> = {
 @Pipe({ name: 'money' })
 export class MoneyPipe implements PipeTransform {
   transform(amount: number | null, currency: string): string {
-    return amount === null ? '—' : `${moneyFormat.format(amount)} ${currency}`;
+    return amount === null ? NOT_SET : `${moneyFormat.format(amount)} ${currency}`;
   }
 }
 
@@ -32,7 +34,7 @@ export class MoneyPipe implements PipeTransform {
 @Pipe({ name: 'timestamp' })
 export class TimestampPipe implements PipeTransform {
   transform(isoUtc: string | null): string {
-    return isoUtc === null ? '—' : timestampFormat.format(new Date(isoUtc));
+    return isoUtc === null ? NOT_SET : timestampFormat.format(new Date(isoUtc));
   }
 }
 

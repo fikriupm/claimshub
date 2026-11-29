@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Routes } from '@angular/router';
+import { ActivatedRouteSnapshot, Routes } from '@angular/router';
 import { NewClaim } from './claimant/new-claim';
 import { Notifications } from './claimant/notifications';
 import { ClaimDetail } from './claims/claim-detail';
@@ -19,6 +19,6 @@ export const routes: Routes = [
   { path: 'assigned', component: ClaimsPage, data: { list: 'assigned' }, canMatch: [roleGuard('Officer')], title: 'My claims' },
   { path: 'reports', component: Reports, canMatch: [roleGuard('Officer')], title: 'Reports' },
 
-  { path: 'claims/:id', component: ClaimDetail, title: 'Claim' },
+  { path: 'claims/:id', component: ClaimDetail, title: (route: ActivatedRouteSnapshot) => `Claim #${route.paramMap.get('id')}` },
   { path: '**', redirectTo: '' },
 ];
