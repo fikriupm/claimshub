@@ -1,0 +1,35 @@
+using ClaimsHub.Api.Claims;
+using ClaimsHub.Api.Notifications;
+using ClaimsHub.Api.Policies;
+using ClaimsHub.Api.Users;
+using Microsoft.EntityFrameworkCore;
+
+namespace ClaimsHub.Api.Data;
+
+public class ClaimsDbContext(DbContextOptions<ClaimsDbContext> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Policy> Policies => Set<Policy>();
+    public DbSet<Claim> Claims => Set<Claim>();
+    public DbSet<ClaimStatusHistory> ClaimStatusHistory => Set<ClaimStatusHistory>();
+    public DbSet<InformationRequest> InformationRequests => Set<InformationRequest>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Policy>().HasOne<User>().WithMany().HasForeignKey(p => p.ClaimantId);
+        modelBuilder.Entity<Claim>().HasOne<User>().WithMany().HasForeignKey(c => c.AssignedOfficerId);
+        modelBuilder.Entity<ClaimStatusHistory>().HasOne<User>().WithMany().HasForeignKey(h => h.ChangedByUserId);
+        modelBuilder.Entity<InformationRequest>().HasOne<User>().WithMany().HasForeignKey(r => r.AskedByOfficerId);
+        modelBuilder.Entity<Notification>().HasOne<User>().WithMany().HasForeignKey(n => n.UserId);
+        modelBuilder.Entity<Notification>().HasOne<Claim>().WithMany().HasForeignKey(n => n.ClaimId);
+
+        modelBuilder.Entity<User>().HasData(SeedData.Users);
+        modelBuilder.Entity<Policy>().HasData(SeedData.Policies);
+    }
+}

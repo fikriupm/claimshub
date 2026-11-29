@@ -60,10 +60,29 @@ InformationRequest, Notification.
 - A Policy has many Claims.
 - A Claim has 0..1 assigned Officer.
 - A Claim has many ClaimStatusHistory rows and many InformationRequests.
-- Market, Type (Motor | Property) and Currency live on Policy only.
+- Market, Type (Motor | Property), Currency and CoverageLimit live on Policy only.
   A Claim reads them through its Policy.
-- Seed data: 3 example markets: MY/MYR, SG/SGD, TH/THB.
-  The brief does not name the six markets. Record this as an assumption in the README.
+- All money fields use `decimal`, never `double`. Columns are `numeric(18,2)`.
+  In step 4, money input with more than 2 decimal places returns 400,
+  so Postgres never rounds silently.
+- IncidentDate is a `DateOnly`. It may be at most UTC today + 1 day,
+  so users ahead of UTC (Malaysia is UTC+8) can enter their today. Test it in step 3.
+- All timestamps are stored in UTC.
+- IDs are `int`. Ownership checks protect against guessing.
+- The schema is made with `EnsureCreated()`, not migrations.
+- Seed data: 2 claimants, 2 officers, and one Motor and one Property policy per market.
+  There are 3 example markets: MY/MYR, SG/SGD, TH/THB.
+- In step 8, add a few sample claims made through the Claim entity methods,
+  so status history exists and the reports are not empty in a demo.
+
+## README notes (write in step 10)
+- The brief does not name the six markets. We seed 3 example markets.
+- The coverage limits in the seed are example values.
+- Our 3 currencies use 2 decimal places. Other currencies may differ.
+- We use `EnsureCreated()` for this sprint. A real project would use EF migrations
+  to version schema changes.
+- The concurrency token (`xmin`) protects against two officers picking up
+  the same claim at once. Explain it and how to check it by hand in Swagger.
 
 ## Claim status
 Submitted -> UnderReview <-> AwaitingInfo
@@ -80,7 +99,7 @@ UnderReview -> Settled | Rejected
 | Ask question    | Assigned officer      | UnderReview  | AwaitingInfo | Creates InformationRequest |
 | Answer question | Claim owner           | AwaitingInfo | UnderReview  | Request is open            |
 | Set reserve     | Assigned officer      | any open     | (no change)  | Amount >= 0                |
-| Settle          | Assigned officer      | UnderReview  | Settled      | Amount > 0                 |
+| Settle          | Assigned officer      | UnderReview  | Settled      | 0 < amount <= CoverageLimit |
 | Reject          | Assigned officer      | UnderReview  | Rejected     | Reason is required         |
 
 The officer can change the reserve while the claim is open.
@@ -101,6 +120,7 @@ Reports (officers only):
 - Each rule has a happy-path test and failure tests:
   bad input, wrong role, illegal status change, double pick-up, closed claim.
 - Double pick-up: unit-test "assign when already assigned -> conflict".
+- Coverage limit: test settle at the limit (pass) and above the limit (fail).
 - The real race (two officers at the same time) is covered by an EF Core concurrency token.
   Explain it in the README. Check it by hand in Swagger.
 
