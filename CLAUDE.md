@@ -3,7 +3,8 @@
 The brief is in `private/BRIEF.md`. `private/` is never committed.
 
 ## How we work
-- Do one build step at a time. At the end of each step, stop and wait for "go".
+- I am a fresh graduate. Use simple words. Explain each technical term once, in one short sentence.
+- Do one build step at a time.
 - Warn me if a request is not in the brief or in this file.
 - Never invent requirements. If the brief or this file is unclear, ask me.
 - Label each assumption "ASSUMPTION:" and wait for me to confirm it.
@@ -15,12 +16,21 @@ The brief is in `private/BRIEF.md`. `private/` is never committed.
 - When you give me options, recommend the one that is correct and best practice for this
   domain (insurance claims, money, legal decisions). "Less code" is only a tie-breaker,
   never the main reason. Explain the correctness reason first.
-- Do not commit. At the end of each step, give me one git command.
-  Use a single `-m` message only. Add no Co-Authored-By trailer.
-- At the end of each step, add your suggested row to `AI_JOURNAL.md` yourself.
-  Show it to me and include it in the commit command. I tell you if I want a change.
+- Do not commit. At the end of each step:
+  - Give me one git command. Use a single `-m` message only. Add no Co-Authored-By trailer.
+  - Add your suggested row to `AI_JOURNAL.md` yourself. Show it to me and include it
+    in the commit command. I tell you if I want a change.
+  - Give "What this does" (max 5 plain bullets) and 1–2 "Questions the panel might ask"
+    with short answers.
+  - Stop and wait for "go".
+- When you notice a missing rule, a repeated mistake, or a security or correctness risk,
+  propose it as "GUARDRAIL PROPOSAL: <line> — Why: <one sentence>".
+  Do not change CLAUDE.md until I say yes.
 - Never use the hiring company's name or branding in code, data, docs or commits.
 - Time: target 2–3 hours. Hard cap: 5 hours.
+  - When I send a message, check the last commit time. If it is about 30 minutes ago, remind me.
+  - When I tell you the elapsed time, compare it with the build order checkpoints.
+    If I am behind, tell me what to cut.
 
 ## Tech stack (fixed)
 | Part      | Choice                                                      |
@@ -63,6 +73,9 @@ The brief is in `private/BRIEF.md`. `private/` is never committed.
   They return 400 with all field errors.
 - Business rules live in the Claim entity. A broken rule throws
   `ClaimRuleException(kind, message)`. It is only for business rules.
+- Check order: access (401/403/404) first, then status (409), then business input rules (400).
+  Why: a user without access learns nothing about the claim.
+  `AddValidation()` shape checks run before the endpoint code. That is fine: they reveal no data.
 - Each Claim method checks ALL rules before it changes anything.
   A failed call leaves the claim unchanged.
 - One global handler maps `ClaimRuleException` to 400/403/404/409.
@@ -86,6 +99,8 @@ InformationRequest, Notification.
 - All timestamps are stored in UTC.
 - IDs are `int`. Ownership checks protect against guessing.
 - The schema is made with `EnsureCreated()`, not migrations.
+  It does not update an existing schema. After an entity change, run
+  `docker compose down` and `docker compose up -d`.
 - Seed data: 2 claimants, 2 officers, and one Motor and one Property policy per market.
   There are 3 example markets: MY/MYR, SG/SGD, TH/THB.
 - In step 8, add a few sample claims made through the Claim entity methods,
@@ -99,6 +114,8 @@ InformationRequest, Notification.
   to version schema changes.
 - The concurrency token (`xmin`) protects against two officers picking up
   the same claim at once. Explain it and how to check it by hand in Swagger.
+- Saving to the database and publishing to Kafka is not atomic. If the app crashes
+  between them, the event is lost. The fix is the outbox pattern (not built).
 
 ## Claim status
 Submitted -> UnderReview <-> AwaitingInfo
@@ -146,6 +163,16 @@ Reports (officers only):
 ## We will not build
 Real auth, file uploads, payments, microservices, MediatR/CQRS, repository layers,
 currency conversion, WebSockets, anything in the cloud.
+
+## Code quality
+- Follow standard ASP.NET Core, EF Core and xUnit conventions.
+- Modular by feature: each module keeps its entity, endpoints and logic in its own folder.
+  Modules talk through clear methods or Kafka events, never through each other's internals.
+- Easy to maintain: clear names, small methods with one job, no magic numbers or strings,
+  consistent error and response shapes.
+- Reusable when real: extract shared code at the third repeat (Rule of Three).
+  No speculative base classes, generic helpers or interfaces "for later".
+- Repeatable: clone, `docker compose up -d`, `dotnet run`, `dotnet test` gives the same result.
 
 ## No over-engineering
 - Add no layers, packages or features that I did not ask for.
