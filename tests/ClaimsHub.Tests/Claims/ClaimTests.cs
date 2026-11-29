@@ -282,6 +282,13 @@ public class ClaimTests
     }
 
     [Fact]
+    public void AskQuestion_ByClaimant_ThrowsForbidden()
+    {
+        var claim = UnderReviewClaim();
+        AssertRuleFails(claim, RuleError.Forbidden, () => claim.AskQuestion(Claimant, "Photos?", Now));
+    }
+
+    [Fact]
     public void AskQuestion_WhileAwaitingInfo_ThrowsConflict()
     {
         var claim = AwaitingInfoClaim();

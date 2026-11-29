@@ -14,7 +14,8 @@ The brief is in `private/BRIEF.md`. `private/` is never committed.
   Never say "this should work" without running it.
 - After an endpoint change, run one curl check against the running app for each status
   code the step can return, including broken JSON. Keep it fast.
-  Before you start the app, stop if port 5150 is busy. Stop only the process you started.
+  If port 5150 is busy, run your check copy on port 5151 and leave the other app running.
+  Stop only the process you started.
 - If you do not know, say "I'm not sure" and tell me how we can check.
 - When you give me options, recommend the one that is correct and best practice for this
   domain (insurance claims, money, legal decisions). "Less code" is only a tie-breaker,
