@@ -126,6 +126,8 @@ InformationRequest, Notification.
   the same claim at once. Explain it and how to check it by hand in Swagger.
 - Saving to the database and publishing to Kafka is not atomic. If the app crashes
   between them, the event is lost. The fix is the outbox pattern (not built).
+- If the consumer cannot handle an event, it retries it every 5 s and later events wait.
+  A dead-letter topic (a place to park failed events) is not built.
 
 ## Claim status
 Submitted -> UnderReview <-> AwaitingInfo

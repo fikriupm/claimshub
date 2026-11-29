@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using ClaimsHub.Api.Claims;
 using ClaimsHub.Api.Data;
 using ClaimsHub.Api.Notifications;
+using ClaimsHub.Api.Reports;
 using ClaimsHub.Api.Users;
 using Confluent.Kafka;
 using Microsoft.AspNetCore.Authentication;
@@ -49,7 +50,10 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "ClaimsHub API"));
 
     using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<ClaimsDbContext>().Database.EnsureCreated();
+    var db = scope.ServiceProvider.GetRequiredService<ClaimsDbContext>();
+    // Sample claims only on a new database, so a restart adds no copies.
+    if (db.Database.EnsureCreated())
+        SampleClaims.Add(db, DateTime.UtcNow);
 }
 
 app.UseHttpsRedirection();
@@ -58,5 +62,6 @@ app.UseAuthorization();
 
 app.MapClaimEndpoints();
 app.MapNotificationEndpoints();
+app.MapReportEndpoints();
 
 app.Run();

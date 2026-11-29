@@ -133,7 +133,7 @@ public class Claim
 
     private void EnsureOpen()
     {
-        if (Status is ClaimStatus.Settled or ClaimStatus.Rejected)
+        if (!Status.IsOpen())
             throw new ClaimRuleException(RuleError.Conflict, "Claim is closed.");
     }
 
