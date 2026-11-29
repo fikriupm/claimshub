@@ -14,6 +14,7 @@ The brief is in `private/BRIEF.md`. `private/` is never committed.
   Never say "this should work" without running it.
 - After an endpoint change, run one curl check against the running app for each status
   code the step can return, including broken JSON. Keep it fast.
+  Before you start the app, stop if port 5150 is busy. Stop only the process you started.
 - If you do not know, say "I'm not sure" and tell me how we can check.
 - When you give me options, recommend the one that is correct and best practice for this
   domain (insurance claims, money, legal decisions). "Less code" is only a tie-breaker,
@@ -103,6 +104,8 @@ InformationRequest, Notification.
 - IncidentDate is a `DateOnly`. It may be at most UTC today + 1 day,
   so users ahead of UTC (Malaysia is UTC+8) can enter their today. Test it in step 3.
 - All timestamps are stored in UTC.
+- Enums are stored as text, not numbers. Why: if the enum order changes,
+  stored numbers would point to the wrong status.
 - IDs are `int`. Ownership checks protect against guessing.
 - The schema is made with `EnsureCreated()`, not migrations.
   It does not update an existing schema. After an entity change, run
@@ -146,7 +149,7 @@ The officer can change the reserve while the claim is open.
 ## Features
 Claimant: submit a claim, list my claims, view claim detail + timeline,
 answer an information request, see my notifications.
-Officer: see the unassigned queue, pick up a claim, set a reserve amount,
+Officer: see the unassigned queue, see my open assigned claims, pick up a claim, set a reserve amount,
 ask the claimant a question, settle or reject.
 Reports (officers only):
 - Workload: per officer, open claims and closed claims (Settled + Rejected).
@@ -174,6 +177,7 @@ currency conversion, WebSockets, anything in the cloud.
 - Follow standard ASP.NET Core, EF Core and xUnit conventions.
 - Modular by feature: each module keeps its entity, endpoints and logic in its own folder.
   Modules talk through clear methods or Kafka events, never through each other's internals.
+- Each module folder holds its entities, `<Module>Dtos.cs` and `<Module>Endpoints.cs`.
 - Easy to maintain: clear names, small methods with one job, no magic numbers or strings,
   consistent error and response shapes.
 - Reusable when real: extract shared code at the third repeat (Rule of Three).

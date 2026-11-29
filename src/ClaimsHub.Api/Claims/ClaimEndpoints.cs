@@ -20,6 +20,7 @@ public static class ClaimEndpoints
 
         var officer = claims.MapGroup("").RequireAuthorization(p => p.RequireRole(nameof(UserRole.Officer)));
         officer.MapGet("/queue", ListQueue);
+        officer.MapGet("/assigned", ListMyAssignedClaims);
         officer.MapPost("/{id:int}/pickup", PickUpClaim);
         officer.MapPut("/{id:int}/reserve", SetReserve);
         officer.MapPost("/{id:int}/settle", SettleClaim);
@@ -75,6 +76,20 @@ public static class ClaimEndpoints
             .ToListAsync();
 
         return TypedResults.Ok(queue);
+    }
+
+    // Open claims only (closed ones need no work), oldest first.
+    private static async Task<Ok<List<ClaimSummaryResponse>>> ListMyAssignedClaims(ClaimsPrincipal principal, ClaimsDbContext db)
+    {
+        var officerId = principal.GetUserId();
+        var assigned = await db.Claims
+            .Where(c => c.AssignedOfficerId == officerId
+                && c.Status != ClaimStatus.Settled && c.Status != ClaimStatus.Rejected)
+            .OrderBy(c => c.SubmittedAt)
+            .Select(ToSummary)
+            .ToListAsync();
+
+        return TypedResults.Ok(assigned);
     }
 
     private static Task<Ok<ClaimDetailResponse>> PickUpClaim(int id, ClaimsPrincipal principal, ClaimsDbContext db) =>

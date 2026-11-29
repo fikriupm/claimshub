@@ -18,6 +18,10 @@ public class ClaimsDbContext(DbContextOptions<ClaimsDbContext> options) : DbCont
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
+        // Text, not numbers: a stored number would point to the wrong value if the enum order changed.
+        configurationBuilder.Properties<ClaimStatus>().HaveConversion<string>();
+        configurationBuilder.Properties<UserRole>().HaveConversion<string>();
+        configurationBuilder.Properties<PolicyType>().HaveConversion<string>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
