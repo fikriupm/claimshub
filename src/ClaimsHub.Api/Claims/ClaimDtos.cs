@@ -28,6 +28,18 @@ public record RejectClaimRequest
     public string? Reason { get; init; }
 }
 
+public record AskQuestionRequest
+{
+    [Required, MaxLength(2000)]
+    public string? Question { get; init; }
+}
+
+public record AnswerQuestionRequest
+{
+    [Required, MaxLength(2000)]
+    public string? Answer { get; init; }
+}
+
 public record ClaimSummaryResponse(
     int Id,
     string PolicyNumber,

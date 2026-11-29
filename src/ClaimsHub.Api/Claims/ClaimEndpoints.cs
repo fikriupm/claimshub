@@ -14,15 +14,19 @@ public static class ClaimEndpoints
         var claims = app.MapGroup("/api/claims").WithTags("Claims");
 
         // The role check runs before the endpoint code, so a wrong role never reaches the database.
-        claims.MapPost("/", SubmitClaim).RequireAuthorization(p => p.RequireRole(nameof(UserRole.Claimant)));
-        claims.MapGet("/mine", ListMyClaims).RequireAuthorization(p => p.RequireRole(nameof(UserRole.Claimant)));
         claims.MapGet("/{id:int}", GetClaim);
+
+        var claimant = claims.MapGroup("").RequireAuthorization(p => p.RequireRole(nameof(UserRole.Claimant)));
+        claimant.MapPost("/", SubmitClaim);
+        claimant.MapGet("/mine", ListMyClaims);
+        claimant.MapPost("/{id:int}/answer", AnswerQuestion);
 
         var officer = claims.MapGroup("").RequireAuthorization(p => p.RequireRole(nameof(UserRole.Officer)));
         officer.MapGet("/queue", ListQueue);
         officer.MapGet("/assigned", ListMyAssignedClaims);
         officer.MapPost("/{id:int}/pickup", PickUpClaim);
         officer.MapPut("/{id:int}/reserve", SetReserve);
+        officer.MapPost("/{id:int}/questions", AskQuestion);
         officer.MapPost("/{id:int}/settle", SettleClaim);
         officer.MapPost("/{id:int}/reject", RejectClaim);
     }
@@ -93,28 +97,35 @@ public static class ClaimEndpoints
     }
 
     private static Task<Ok<ClaimDetailResponse>> PickUpClaim(int id, ClaimsPrincipal principal, ClaimsDbContext db) =>
-        ApplyOfficerActionAsync(id, principal, db, (claim, officer) => claim.PickUp(officer, DateTime.UtcNow));
+        ApplyClaimActionAsync(id, principal, db, (claim, officer) => claim.PickUp(officer, DateTime.UtcNow));
 
     private static Task<Ok<ClaimDetailResponse>> SetReserve(int id, AmountRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
-        ApplyOfficerActionAsync(id, principal, db, (claim, officer) => claim.SetReserve(officer, request.Amount!.Value));
+        ApplyClaimActionAsync(id, principal, db, (claim, officer) => claim.SetReserve(officer, request.Amount!.Value));
+
+    private static Task<Ok<ClaimDetailResponse>> AskQuestion(int id, AskQuestionRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
+        ApplyClaimActionAsync(id, principal, db, (claim, officer) => claim.AskQuestion(officer, request.Question!, DateTime.UtcNow));
+
+    // Claim.AnswerQuestion returns 404 to a claimant who does not own the claim.
+    private static Task<Ok<ClaimDetailResponse>> AnswerQuestion(int id, AnswerQuestionRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
+        ApplyClaimActionAsync(id, principal, db, (claim, claimant) => claim.AnswerQuestion(claimant, request.Answer!, DateTime.UtcNow));
 
     private static Task<Ok<ClaimDetailResponse>> SettleClaim(int id, AmountRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
-        ApplyOfficerActionAsync(id, principal, db, (claim, officer) => claim.Settle(officer, request.Amount!.Value, DateTime.UtcNow));
+        ApplyClaimActionAsync(id, principal, db, (claim, officer) => claim.Settle(officer, request.Amount!.Value, DateTime.UtcNow));
 
     private static Task<Ok<ClaimDetailResponse>> RejectClaim(int id, RejectClaimRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
-        ApplyOfficerActionAsync(id, principal, db, (claim, officer) => claim.Reject(officer, request.Reason!, DateTime.UtcNow));
+        ApplyClaimActionAsync(id, principal, db, (claim, officer) => claim.Reject(officer, request.Reason!, DateTime.UtcNow));
 
     // Load, run one Claim method, save. The xmin token makes the save fail if someone else saved first.
-    private static async Task<Ok<ClaimDetailResponse>> ApplyOfficerActionAsync(
+    private static async Task<Ok<ClaimDetailResponse>> ApplyClaimActionAsync(
         int id, ClaimsPrincipal principal, ClaimsDbContext db, Action<Claim, User> action)
     {
-        var officer = await LoadCurrentUserAsync(principal, db);
+        var user = await LoadCurrentUserAsync(principal, db);
         var claim = await FindClaimWithDetailsAsync(id, db);
 
-        action(claim, officer);
+        action(claim, user);
         await db.SaveChangesAsync();
 
-        return TypedResults.Ok(ClaimDetailResponse.From(claim, showReserve: true));
+        return TypedResults.Ok(ClaimDetailResponse.From(claim, showReserve: principal.IsOfficer()));
     }
 
     // The login handler loaded this user into the same DbContext, so FindAsync makes no second query.
