@@ -1,7 +1,9 @@
 using System.Text.Json.Serialization;
 using ClaimsHub.Api.Claims;
 using ClaimsHub.Api.Data;
+using ClaimsHub.Api.Notifications;
 using ClaimsHub.Api.Users;
+using Confluent.Kafka;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +22,15 @@ builder.Services.AddValidation();
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+builder.Services.AddSingleton(_ => new ProducerBuilder<string, string>(new ProducerConfig
+{
+    BootstrapServers = builder.Configuration["Kafka:BootstrapServers"],
+    // Report a failed send after 10 s, not the 5-minute default, so an outage shows in the log quickly.
+    MessageTimeoutMs = 10_000,
+}).Build());
+builder.Services.AddSingleton<ClaimEventPublisher>();
+builder.Services.AddHostedService<NotificationConsumer>();
 
 builder.Services.AddAuthentication(UserIdAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, UserIdAuthenticationHandler>(UserIdAuthenticationHandler.SchemeName, null);
@@ -46,5 +57,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapClaimEndpoints();
+app.MapNotificationEndpoints();
 
 app.Run();

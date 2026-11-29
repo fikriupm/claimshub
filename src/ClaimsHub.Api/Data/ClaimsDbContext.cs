@@ -32,6 +32,9 @@ public class ClaimsDbContext(DbContextOptions<ClaimsDbContext> options) : DbCont
         modelBuilder.Entity<InformationRequest>().HasOne<User>().WithMany().HasForeignKey(r => r.AskedByOfficerId);
         modelBuilder.Entity<Notification>().HasOne<User>().WithMany().HasForeignKey(n => n.UserId);
         modelBuilder.Entity<Notification>().HasOne<Claim>().WithMany().HasForeignKey(n => n.ClaimId);
+        modelBuilder.Entity<Notification>().HasOne<ClaimStatusHistory>().WithMany().HasForeignKey(n => n.StatusHistoryId);
+        // Kafka can deliver an event twice. The database keeps only one notification per status change.
+        modelBuilder.Entity<Notification>().HasIndex(n => n.StatusHistoryId).IsUnique();
 
         modelBuilder.Entity<User>().HasData(SeedData.Users);
         modelBuilder.Entity<Policy>().HasData(SeedData.Policies);

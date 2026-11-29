@@ -32,7 +32,7 @@ public static class ClaimEndpoints
     }
 
     private static async Task<Created<ClaimDetailResponse>> SubmitClaim(
-        SubmitClaimRequest request, ClaimsPrincipal principal, ClaimsDbContext db)
+        SubmitClaimRequest request, ClaimsPrincipal principal, ClaimsDbContext db, ClaimEventPublisher events)
     {
         var claimant = await LoadCurrentUserAsync(principal, db);
         // Same error as "not your policy" in Claim.Submit, so policy IDs cannot be probed.
@@ -42,6 +42,7 @@ public static class ClaimEndpoints
         var claim = Claim.Submit(policy, claimant, request.Description!, request.IncidentDate!.Value, DateTime.UtcNow);
         db.Claims.Add(claim);
         await db.SaveChangesAsync();
+        events.PublishStatusChanges(claim, claim.StatusHistory);
 
         return TypedResults.Created($"/api/claims/{claim.Id}", ClaimDetailResponse.From(claim, showReserve: false));
     }
@@ -96,34 +97,37 @@ public static class ClaimEndpoints
         return TypedResults.Ok(assigned);
     }
 
-    private static Task<Ok<ClaimDetailResponse>> PickUpClaim(int id, ClaimsPrincipal principal, ClaimsDbContext db) =>
-        ApplyClaimActionAsync(id, principal, db, (claim, officer) => claim.PickUp(officer, DateTime.UtcNow));
+    private static Task<Ok<ClaimDetailResponse>> PickUpClaim(int id, ClaimsPrincipal principal, ClaimsDbContext db, ClaimEventPublisher events) =>
+        ApplyClaimActionAsync(id, principal, db, events, (claim, officer) => claim.PickUp(officer, DateTime.UtcNow));
 
-    private static Task<Ok<ClaimDetailResponse>> SetReserve(int id, AmountRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
-        ApplyClaimActionAsync(id, principal, db, (claim, officer) => claim.SetReserve(officer, request.Amount!.Value));
+    private static Task<Ok<ClaimDetailResponse>> SetReserve(int id, AmountRequest request, ClaimsPrincipal principal, ClaimsDbContext db, ClaimEventPublisher events) =>
+        ApplyClaimActionAsync(id, principal, db, events, (claim, officer) => claim.SetReserve(officer, request.Amount!.Value));
 
-    private static Task<Ok<ClaimDetailResponse>> AskQuestion(int id, AskQuestionRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
-        ApplyClaimActionAsync(id, principal, db, (claim, officer) => claim.AskQuestion(officer, request.Question!, DateTime.UtcNow));
+    private static Task<Ok<ClaimDetailResponse>> AskQuestion(int id, AskQuestionRequest request, ClaimsPrincipal principal, ClaimsDbContext db, ClaimEventPublisher events) =>
+        ApplyClaimActionAsync(id, principal, db, events, (claim, officer) => claim.AskQuestion(officer, request.Question!, DateTime.UtcNow));
 
     // Claim.AnswerQuestion returns 404 to a claimant who does not own the claim.
-    private static Task<Ok<ClaimDetailResponse>> AnswerQuestion(int id, AnswerQuestionRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
-        ApplyClaimActionAsync(id, principal, db, (claim, claimant) => claim.AnswerQuestion(claimant, request.Answer!, DateTime.UtcNow));
+    private static Task<Ok<ClaimDetailResponse>> AnswerQuestion(int id, AnswerQuestionRequest request, ClaimsPrincipal principal, ClaimsDbContext db, ClaimEventPublisher events) =>
+        ApplyClaimActionAsync(id, principal, db, events, (claim, claimant) => claim.AnswerQuestion(claimant, request.Answer!, DateTime.UtcNow));
 
-    private static Task<Ok<ClaimDetailResponse>> SettleClaim(int id, AmountRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
-        ApplyClaimActionAsync(id, principal, db, (claim, officer) => claim.Settle(officer, request.Amount!.Value, DateTime.UtcNow));
+    private static Task<Ok<ClaimDetailResponse>> SettleClaim(int id, AmountRequest request, ClaimsPrincipal principal, ClaimsDbContext db, ClaimEventPublisher events) =>
+        ApplyClaimActionAsync(id, principal, db, events, (claim, officer) => claim.Settle(officer, request.Amount!.Value, DateTime.UtcNow));
 
-    private static Task<Ok<ClaimDetailResponse>> RejectClaim(int id, RejectClaimRequest request, ClaimsPrincipal principal, ClaimsDbContext db) =>
-        ApplyClaimActionAsync(id, principal, db, (claim, officer) => claim.Reject(officer, request.Reason!, DateTime.UtcNow));
+    private static Task<Ok<ClaimDetailResponse>> RejectClaim(int id, RejectClaimRequest request, ClaimsPrincipal principal, ClaimsDbContext db, ClaimEventPublisher events) =>
+        ApplyClaimActionAsync(id, principal, db, events, (claim, officer) => claim.Reject(officer, request.Reason!, DateTime.UtcNow));
 
-    // Load, run one Claim method, save. The xmin token makes the save fail if someone else saved first.
+    // Load, run one Claim method, save, publish. The xmin token makes the save fail if someone else saved first.
     private static async Task<Ok<ClaimDetailResponse>> ApplyClaimActionAsync(
-        int id, ClaimsPrincipal principal, ClaimsDbContext db, Action<Claim, User> action)
+        int id, ClaimsPrincipal principal, ClaimsDbContext db, ClaimEventPublisher events, Action<Claim, User> action)
     {
         var user = await LoadCurrentUserAsync(principal, db);
         var claim = await FindClaimWithDetailsAsync(id, db);
+        var historyCountBefore = claim.StatusHistory.Count;
 
         action(claim, user);
         await db.SaveChangesAsync();
+        // New history rows are added at the end of the list.
+        events.PublishStatusChanges(claim, claim.StatusHistory.Skip(historyCountBefore));
 
         return TypedResults.Ok(ClaimDetailResponse.From(claim, showReserve: principal.IsOfficer()));
     }
