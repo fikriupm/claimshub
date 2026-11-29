@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using ClaimsHub.Api.Claims;
 using ClaimsHub.Api.Data;
 using ClaimsHub.Api.Notifications;
+using ClaimsHub.Api.Policies;
 using ClaimsHub.Api.Reports;
 using ClaimsHub.Api.Users;
 using Confluent.Kafka;
@@ -63,5 +64,6 @@ app.UseAuthorization();
 app.MapClaimEndpoints();
 app.MapNotificationEndpoints();
 app.MapReportEndpoints();
+app.MapPolicyEndpoints();
 
 app.Run();

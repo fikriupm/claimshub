@@ -1,0 +1,209 @@
+<a class="back" [routerLink]="backLink().path">← {{ backLink().label }}</a>
+
+@if (claim.loading() && !claim.value()) {
+  <p class="muted" aria-live="polite">Loading the claim…</p>
+}
+<app-problem-alert [problem]="claim.problem()" />
+
+@if (claim.value(); as c) {
+  <header class="claim-head">
+    <div class="claim-title">
+      <h1>Claim #{{ c.id }}</h1>
+      <app-status-badge [status]="c.status" />
+    </div>
+    <p class="muted">{{ c.policyNumber }} · {{ c.type }} · {{ c.market }}</p>
+    <p class="next-step">{{ nextStep() }}</p>
+  </header>
+
+  <!-- Claimant: the open question is the main task on this screen. -->
+  @if (canAnswer() && openQuestion(); as q) {
+    <section class="panel panel-focus" aria-labelledby="question-title">
+      <h2 id="question-title">Question from the officer</h2>
+      <p class="question">{{ q.question }}</p>
+      <p class="muted small">Asked {{ q.askedAt | timestamp }}</p>
+      <form class="form" (submit)="$event.preventDefault(); sendAnswer()" novalidate>
+        <app-problem-alert [problem]="problemFor('answer')" />
+        <div class="field">
+          <label for="answer">Your answer</label>
+          <textarea id="answer" rows="4" [formControl]="answer" [attr.maxlength]="maxLength"
+                    [attr.aria-invalid]="!!errorFor('answer', 'answer', answer, '')"></textarea>
+          @if (errorFor('answer', 'answer', answer, 'Write your answer.'); as e) {
+            <p class="field-error">{{ e }}</p>
+          }
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" [disabled]="busy() !== null">
+            {{ busy() === 'answer' ? 'Sending…' : 'Send answer' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <!-- Officer: only the actions the current status allows. -->
+  @if (canPickUp()) {
+    <section class="panel" aria-labelledby="pickup-title">
+      <h2 id="pickup-title">Pick up</h2>
+      <p class="muted">You become the assigned officer. Only you can act on it after that.</p>
+      <app-problem-alert [problem]="problemFor('pickup')" />
+      <div class="form-actions">
+        <button class="btn btn-primary" type="button" (click)="pickUp()" [disabled]="busy() !== null">
+          {{ busy() === 'pickup' ? 'Picking up…' : 'Pick up claim' }}
+        </button>
+      </div>
+    </section>
+  }
+
+  @if (canDecide()) {
+    <section class="panel" aria-labelledby="decision-title">
+      <h2 id="decision-title">Decision</h2>
+      <div class="decision-grid">
+        <form class="form" (submit)="$event.preventDefault(); askToConfirm('settle')" novalidate>
+          <app-problem-alert [problem]="problemFor('settle')" />
+          <div class="field">
+            <label for="settleAmount">Settlement amount ({{ c.currency }})</label>
+            <input id="settleAmount" type="text" inputmode="decimal" autocomplete="off"
+                   [formControl]="settleAmount" placeholder="1250.00"
+                   [attr.aria-invalid]="!!errorFor('settle', 'amount', settleAmount, '')" />
+            @if (errorFor('settle', 'amount', settleAmount, 'Enter an amount above 0 with at most 2 decimals.'); as e) {
+              <p class="field-error">{{ e }}</p>
+            }
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit" [disabled]="busy() !== null">Settle claim…</button>
+          </div>
+        </form>
+
+        <form class="form" (submit)="$event.preventDefault(); askToConfirm('reject')" novalidate>
+          <app-problem-alert [problem]="problemFor('reject')" />
+          <div class="field">
+            <label for="rejectReason">Reason for rejection</label>
+            <textarea id="rejectReason" rows="3" [formControl]="rejectReason" [attr.maxlength]="maxLength"
+                      [attr.aria-invalid]="!!errorFor('reject', 'reason', rejectReason, '')"></textarea>
+            @if (errorFor('reject', 'reason', rejectReason, 'Write the reason. The claimant sees it.'); as e) {
+              <p class="field-error">{{ e }}</p>
+            }
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-secondary" type="submit" [disabled]="busy() !== null">Reject claim…</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="ask-title">
+      <h2 id="ask-title">Ask the claimant</h2>
+      <p class="muted">The claim waits for the answer. You cannot settle or reject it until then.</p>
+      <form class="form" (submit)="$event.preventDefault(); sendQuestion()" novalidate>
+        <app-problem-alert [problem]="problemFor('question')" />
+        <div class="field">
+          <label for="question">Question</label>
+          <textarea id="question" rows="3" [formControl]="question" [attr.maxlength]="maxLength"
+                    [attr.aria-invalid]="!!errorFor('question', 'question', question, '')"></textarea>
+          @if (errorFor('question', 'question', question, 'Write the question.'); as e) {
+            <p class="field-error">{{ e }}</p>
+          }
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-secondary" type="submit" [disabled]="busy() !== null">
+            {{ busy() === 'question' ? 'Sending…' : 'Send question' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (canWork()) {
+    <section class="panel" aria-labelledby="reserve-title">
+      <h2 id="reserve-title">Reserve</h2>
+      <p class="muted">Internal estimate of what this claim may cost. The claimant does not see it.</p>
+      <p>Current reserve: <strong class="amount">{{ c.reserveAmount | money: c.currency }}</strong></p>
+      <form class="form form-inline" (submit)="$event.preventDefault(); saveReserve()" novalidate>
+        <app-problem-alert [problem]="problemFor('reserve')" />
+        <div class="field">
+          <label for="reserveAmount">New reserve ({{ c.currency }})</label>
+          <input id="reserveAmount" type="text" inputmode="decimal" autocomplete="off"
+                 [formControl]="reserveAmount" placeholder="15000.00"
+                 [attr.aria-invalid]="!!errorFor('reserve', 'amount', reserveAmount, '')" />
+          @if (errorFor('reserve', 'amount', reserveAmount, 'Enter 0 or more, with at most 2 decimals.'); as e) {
+            <p class="field-error">{{ e }}</p>
+          }
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-secondary" type="submit" [disabled]="busy() !== null">
+            {{ busy() === 'reserve' ? 'Saving…' : 'Save reserve' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="section" aria-labelledby="details-title">
+    <h2 id="details-title">Details</h2>
+    <dl class="facts">
+      <div class="fact fact-wide"><dt>What happened</dt><dd class="prose">{{ c.description }}</dd></div>
+      <div class="fact"><dt>Incident date</dt><dd>{{ c.incidentDate }}</dd></div>
+      <div class="fact"><dt>Submitted</dt><dd>{{ c.submittedAt | timestamp }}</dd></div>
+      <div class="fact"><dt>Officer</dt><dd>{{ c.assignedOfficerId === null ? 'Not assigned yet' : userName(c.assignedOfficerId) }}</dd></div>
+      @if (isOfficer() && !canWork()) {
+        <div class="fact"><dt>Reserve (internal)</dt><dd class="amount">{{ c.reserveAmount | money: c.currency }}</dd></div>
+      }
+      @if (c.settlementAmount !== null) {
+        <div class="fact"><dt>Settlement amount</dt><dd class="amount">{{ c.settlementAmount | money: c.currency }}</dd></div>
+      }
+      @if (c.rejectionReason) {
+        <div class="fact fact-wide"><dt>Reason for rejection</dt><dd class="prose">{{ c.rejectionReason }}</dd></div>
+      }
+    </dl>
+  </section>
+
+  @if (c.informationRequests.length > 0) {
+    <section class="section" aria-labelledby="qa-title">
+      <h2 id="qa-title">Questions and answers</h2>
+      <ul class="list">
+        @for (request of c.informationRequests; track request.id) {
+          <li class="qa">
+            <p><strong>Q:</strong> {{ request.question }}</p>
+            <p class="muted small">Asked {{ request.askedAt | timestamp }}</p>
+            @if (request.answer !== null) {
+              <p><strong>A:</strong> {{ request.answer }}</p>
+              <p class="muted small">Answered {{ request.answeredAt | timestamp }}</p>
+            } @else {
+              <p class="muted">Not answered yet.</p>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <section class="section" aria-labelledby="timeline-title">
+    <h2 id="timeline-title">Timeline</h2>
+    <ol class="timeline">
+      @for (change of c.timeline; track $index) {
+        <li>
+          <span class="timeline-status">{{ change.to | statusLabel }}</span>
+          <span class="muted small">by {{ userName(change.changedByUserId) }} · {{ change.changedAt | timestamp }}</span>
+        </li>
+      }
+    </ol>
+  </section>
+
+  <dialog #confirmDialog class="dialog" aria-labelledby="confirm-title" (close)="confirming.set(null)">
+    @if (confirming() === 'settle') {
+      <h2 id="confirm-title">Settle claim #{{ c.id }}?</h2>
+      <p>Settlement amount: <strong class="amount">{{ settleAmount.value }} {{ c.currency }}</strong></p>
+      <p class="muted">This decision is final. The claimant is told.</p>
+    } @else if (confirming() === 'reject') {
+      <h2 id="confirm-title">Reject claim #{{ c.id }}?</h2>
+      <p class="prose">Reason: {{ rejectReason.value }}</p>
+      <p class="muted">This decision is final. The claimant sees the reason.</p>
+    }
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" type="button" (click)="cancelDecision()">Cancel</button>
+      <button class="btn btn-primary" type="button" (click)="confirmDecision()">
+        {{ confirming() === 'settle' ? 'Settle claim' : 'Reject claim' }}
+      </button>
+    </div>
+  </dialog>
+}

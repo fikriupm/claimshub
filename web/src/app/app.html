@@ -1,0 +1,24 @@
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" routerLink="/">ClaimsHub</a>
+    <nav class="nav" aria-label="Main">
+      @for (link of links(); track link.path) {
+        <a [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{ link.label }}</a>
+      }
+    </nav>
+    <div class="acting-as">
+      <label for="actingAs">Acting as</label>
+      <select id="actingAs" (change)="switchUser($event)">
+        @for (user of users; track user.id) {
+          <option [value]="user.id" [selected]="user.id === session.user().id">
+            {{ user.name }}
+          </option>
+        }
+      </select>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+  <router-outlet />
+</main>
